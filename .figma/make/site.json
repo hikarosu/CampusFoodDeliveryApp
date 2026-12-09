@@ -1,0 +1,10 @@
+{
+  "description": "Streamlines campus food ordering by connecting students, vendors, and delivery runners with real-time tracking, chat, and order management.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
