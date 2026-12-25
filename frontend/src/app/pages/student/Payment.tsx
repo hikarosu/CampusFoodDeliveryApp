@@ -23,65 +23,6 @@ export default function StudentPayment() {
     if (step === routeStep) heading.current?.focus();
   }, [step, routeStep]);
 
-const savingOrderIds = useRef(new Set<string>());
-
-useEffect(() => {
-  const order = attempt?.order;
-
-  if (attempt?.step !== "success" || !order) {
-    return;
-  }
-
-  const key = `oracle-saved-${order.id}`;
-
-  if (
-    sessionStorage.getItem(key) ||
-    savingOrderIds.current.has(order.id)
-  ) {
-    return;
-  }
-
-  savingOrderIds.current.add(order.id);
-
-  const firstItem = order.items[0];
-
-  if (!firstItem) {
-    savingOrderIds.current.delete(order.id);
-    return;
-  }
-
-  fetch("http://localhost:8080/api/orders", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      customerName: order.customer,
-      itemName: firstItem.name,
-      quantity: firstItem.qty,
-      totalAmount: order.total
-    })
-  })
-    .then(async (response) => {
-      if (!response.ok) {
-        throw new Error("Order could not be saved");
-      }
-
-      return response.json();
-    })
-    .then((result) => {
-      sessionStorage.setItem(key, "true");
-      console.log(
-        "Saved to Oracle! Order ID:",
-        result.orderId
-      );
-    })
-    .catch((error) => {
-      savingOrderIds.current.delete(order.id);
-      console.error("Database error:", error);
-    });
-  }, [attempt?.step, attempt?.order]);
-
   if (!attempt || !step) return <Navigate replace to="/student/checkout" />;
   if (step !== routeStep) return <Navigate replace to={`/student/payment/${step}`} />;
 
