@@ -43,8 +43,8 @@ export default function RunnerLayout() {
 
       {/* ── Mobile top header ── */}
       <header
-        className="md:hidden"
-        style={{ height: 56, flexShrink: 0, background: C.card, borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px", zIndex: 30 }}
+        className="flex md:hidden"
+        style={{ height: 56, flexShrink: 0, background: C.card, borderBottom: `1px solid ${C.border}`, alignItems: "center", justifyContent: "space-between", padding: "0 16px", zIndex: 30 }}
       >
         <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
           <PutraGoLogo size={30} />
@@ -132,15 +132,15 @@ export default function RunnerLayout() {
         </aside>
 
         {/* Page content */}
-        <main className="pb-20 md:pb-0" style={{ flex: 1, overflowY: "auto" }}>
+        <main className="min-w-0 pb-20 md:pb-0" style={{ flex: 1, overflowY: "auto" }}>
           <Outlet />
         </main>
       </div>
 
       {/* ── Mobile bottom tab bar ── */}
       <nav
-        className="md:hidden"
-        style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: C.card, borderTop: `1px solid ${C.border}`, display: "flex", paddingBottom: "env(safe-area-inset-bottom, 6px)", boxShadow: "0 -2px 16px rgba(155,35,53,0.08)", zIndex: 40 }}
+        className="flex md:hidden"
+        style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: C.card, borderTop: `1px solid ${C.border}`, paddingBottom: "env(safe-area-inset-bottom, 6px)", boxShadow: "0 -2px 16px rgba(155,35,53,0.08)", zIndex: 40 }}
       >
         {TAB.map(({ icon: Icon, label, path }) => (
           <Link key={path} to={path}

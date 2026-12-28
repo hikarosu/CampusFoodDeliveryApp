@@ -1,5 +1,7 @@
 {
-  "description": "Streamlines campus food ordering by connecting students, vendors, and delivery runners with real-time tracking, chat, and order management.",
+  "title": "PutraGo - UPM Food Delivery System",
+  "language": "en",
+  "description": "PutraGo - UPM Food Delivery System: campus food ordering for UPM Users, Food Cafe Staff and Runners.",
   "robots": {
     "index": false
   },
