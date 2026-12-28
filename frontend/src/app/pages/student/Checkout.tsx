@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
 import { ArrowLeft, CreditCard, Landmark, LockKeyhole, MapPin, Minus, Plus, ShoppingBag, Smartphone, Trash2, Wallet } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -42,13 +43,23 @@ export default function StudentCheckout() {
   if (locked) return <Navigate replace to={`/student/payment/${attempt.step}`} />;
   if (payId && !pending) return <Navigate replace to="/student/orders" />;
 
-  function pay() {
+  async function pay() {
     setSubmitted(true);
     if (!form.payment || (!pending && !isSupportedLocation(form.location.trim())) || !items.length || items.some((item) => !item.available)) {
       document.getElementById(!form.payment ? "method-FPX" : !isSupportedLocation(form.location.trim()) ? "delivery-location" : "summary-title")?.focus();
       return;
     }
-    if (pending) payExistingOrder(pending.id, form.payment); else beginPayment();
+    if (pending) {
+      if (!payExistingOrder(pending.id, form.payment)) return;
+    } else {
+      try {
+        const created = await beginPayment();
+        if (!created) return;
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not create the order. Is the backend running?");
+        return;
+      }
+    }
     navigate("/student/payment/confirm");
   }
 

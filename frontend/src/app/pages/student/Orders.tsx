@@ -127,7 +127,7 @@ export default function StudentOrders() {
           <AlertDialogFooter className="flex-row gap-2">
             <AlertDialogCancel className="flex-1 h-8 text-xs mt-0">Keep Order</AlertDialogCancel>
             <AlertDialogAction className="flex-1 h-8 text-xs bg-destructive hover:bg-destructive/90"
-              onClick={() => { if (toCancel && cancelOrder(toCancel)) toast.success("Order cancelled"); setToCancel(null); }}>
+              onClick={async () => { const ok = toCancel ? await cancelOrder(toCancel) : false; if (ok) toast.success("Order cancelled"); setToCancel(null); }}>
               Cancel Order
             </AlertDialogAction>
           </AlertDialogFooter>

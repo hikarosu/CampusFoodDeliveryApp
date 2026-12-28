@@ -77,10 +77,10 @@ export default function VendorPrep() {
                 Customer sees: <span className="font-semibold text-foreground">Order Received · Food is being prepared</span>
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" className="h-8 text-xs" size="sm" disabled={order.prep >= 100} onClick={() => advancePrep(order.id)}>
+                <Button variant="outline" className="h-8 text-xs" size="sm" disabled={order.prep >= 100} onClick={async () => { if (!(await advancePrep(order.id))) toast.error("Could not update preparation progress."); }}>
                   Update Progress +25%
                 </Button>
-                <Button className="bg-green-600 hover:bg-green-700 h-8 text-xs" size="sm" disabled={order.prep < 100} onClick={() => { markReady(order.id); toast.success("Order marked as ready for pickup."); }}>
+                <Button className="bg-green-600 hover:bg-green-700 h-8 text-xs" size="sm" disabled={order.prep < 100} onClick={async () => { if (await markReady(order.id)) toast.success("Order marked as ready for pickup."); else toast.error("Order could not be marked as ready."); }}>
                   <CheckCircle className="h-3.5 w-3.5 mr-1" />Mark as Ready for Pickup
                 </Button>
               </div>

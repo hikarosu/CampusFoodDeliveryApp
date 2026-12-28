@@ -393,7 +393,7 @@ export default function RunnerNavigation() {
                   </Button>
                 ) : (
                   <div className="space-y-1">
-                    <Button className="w-full bg-green-600 hover:bg-green-700 h-10 text-xs font-bold" disabled={!canPickup} onClick={() => { confirmPickup(order.id); toast.success("Pickup confirmed. Proceed to the delivery location."); }}>
+                    <Button className="w-full bg-green-600 hover:bg-green-700 h-10 text-xs font-bold" disabled={!canPickup} onClick={async () => { if (await confirmPickup(order.id)) toast.success("Pickup confirmed. Proceed to the delivery location."); else toast.error("Pickup could not be confirmed. Please try again."); }}>
                       <CheckCircle className="h-4 w-4 mr-1.5" />Confirm Pickup
                     </Button>
                     {!canPickup && <p className="text-[10px] text-muted-foreground text-center">Waiting for the cafe to mark the order as ready for pickup.</p>}
@@ -418,7 +418,7 @@ export default function RunnerNavigation() {
           <AlertDialogFooter className="flex-row gap-2">
             <AlertDialogCancel className="flex-1 h-8 text-xs mt-0">Not yet</AlertDialogCancel>
             <AlertDialogAction className="flex-1 h-8 text-xs bg-green-600 hover:bg-green-700"
-              onClick={() => { markDelivered(order.id); toast.success("Delivery completed successfully."); }}>Confirm</AlertDialogAction>
+              onClick={async () => { if (await markDelivered(order.id)) toast.success("Delivery completed successfully."); else toast.error("Delivery could not be completed. Please try again."); }}>Confirm</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -19,8 +19,8 @@ export default function RunnerJobs() {
   const onAccept = (id: string) => {
     if (accepting) return; // prevents duplicate acceptance
     setAccepting(id);
-    window.setTimeout(() => {
-      const r = acceptJob(id);
+    window.setTimeout(async () => {
+      const r = await acceptJob(id);
       setAccepting(null);
       if (r === "ok") { toast.success("Delivery request accepted."); navigate(`/runner/navigation?order=${id}`); }
       else setGone(true);

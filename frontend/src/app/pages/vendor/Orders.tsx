@@ -96,7 +96,7 @@ export default function VendorOrders() {
         <div className="flex flex-wrap gap-2">
           {(order.status === "created" || order.status === "received") && (
             <>
-              <Button className="h-11 flex-1 bg-[#7B2323] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100" disabled={!paid || order.status !== "received"} aria-describedby={!paid ? `payment-help-${order.id}` : undefined} onClick={() => { acceptOrder(order.id); toast.success(`${cafeOrderId(order.id)} accepted. Now preparing.`); }}>
+              <Button className="h-11 flex-1 bg-[#7B2323] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100" disabled={!paid || order.status !== "received"} aria-describedby={!paid ? `payment-help-${order.id}` : undefined} onClick={async () => { const ok = await acceptOrder(order.id); if (ok) toast.success(`${cafeOrderId(order.id)} accepted. Now preparing.`); else toast.error("Could not accept this order. Please try again."); }}>
                 <CheckCircle />Accept Order
               </Button>
               <Button variant="destructive" className="h-11" onClick={() => setToReject(order.id)}>
@@ -208,7 +208,7 @@ export default function VendorOrders() {
           <AlertDialogFooter className="flex-row gap-2">
             <AlertDialogCancel className="mt-0 h-11 flex-1">Keep Order</AlertDialogCancel>
             <AlertDialogAction className="h-11 flex-1 bg-destructive hover:bg-destructive/90"
-              onClick={() => { if (toReject) { rejectOrder(toReject); toast("Order moved to Cancelled"); } setToReject(null); }}>Cancel Order</AlertDialogAction>
+              onClick={async () => { if (toReject) { const ok = await rejectOrder(toReject); if (ok) toast("Order moved to Cancelled"); else toast.error("Could not reject this order."); } setToReject(null); }}>Cancel Order</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

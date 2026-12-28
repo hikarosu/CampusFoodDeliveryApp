@@ -1,7 +1,10 @@
-// Lightweight shared prototype store: one source of truth for the UPM User, Cafe Staff
-// and Runner portals so the order workflow works end-to-end in the prototype.
+// Shared prototype store: one source of truth for the UPM User, Cafe Staff and Runner
+// portals. Orders, order items, payments and statuses are persisted in Oracle through
+// the Spring Boot backend (see ./api.ts). Chat, notifications, GPS simulation and the
+// A4 "No Runner available" demo switch remain local prototype behaviour.
 import { useMemo, useSyncExternalStore } from "react";
 import { menuItems as seedMenu } from "./mockData";
+import { api, type ApiOrder } from "./api";
 
 export type OrderStatus = "created" | "received" | "preparing" | "ready" | "transit" | "delivered" | "cancelled";
 export type PaymentStatus = "awaiting" | "confirmed" | "failed";
@@ -56,62 +59,6 @@ export const isSupportedLocation = (s: string) =>
 
 const now = () => new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
-const mk = (o: Partial<Order> & Pick<Order, "id" | "vendor" | "customer" | "items" | "status">): Order => ({
-  mine: false, deliveryFee: DELIVERY_FEE, total: 0, address: "Kolej Kelima, Block C", notes: "", payment: "TNG",
-  paymentStatus: "confirmed", prep: 0, runner: null, pickup: "DPP Anjung Murni Cafeteria", distance: "0.8 km", eta: "8 min",
-  date: "Today", pickupPos: 0.1, truePos: 0.08, progress: 0.08, locUpdatedAt: null, pendingLoc: 0, ...o,
-}) as Order;
-const sum = (items: OrderItem[]) => items.reduce((s, i) => s + i.price * i.qty, 0);
-const withTotal = (o: Order): Order => ({ ...o, total: o.total || sum(o.items) + o.deliveryFee });
-
-const paymentDemoOrders = [
-  mk({ id: "0013", vendor: CAFE_NAME, customer: USER_NAME, status: "received", payment: "FPX", date: "Today, 10:46 AM",
-    items: [{ name: "Nasi Lemak Special", qty: 1, price: 7.5 }, { name: "Teh Tarik", qty: 1, price: 2.5 }] }),
-  mk({ id: "0014", vendor: CAFE_NAME, customer: "Siti Hajar", status: "created", payment: "FPX", paymentStatus: "awaiting", date: "Today, 10:44 AM",
-    items: [{ name: "Ayam Goreng Set", qty: 1, price: 5.5 }] }),
-  mk({ id: "0015", vendor: CAFE_NAME, customer: "Daniel Lim", status: "created", payment: "FPX", paymentStatus: "failed", date: "Today, 10:42 AM",
-    items: [{ name: "Mee Goreng Mamak", qty: 1, price: 6 }] }),
-].map(withTotal);
-
-const seedOrders: Order[] = [
-  ...paymentDemoOrders,
-  mk({ id: "ORD-2024-893", vendor: CAFE_NAME, customer: USER_NAME, mine: true, status: "preparing", prep: 50, runner: RUNNER_NAME, pickupPos: 0.55, date: "Today, 12:30 PM", address: "Kolej Kelima, Block C, Room 214",
-    items: [{ name: "Nasi Lemak Special", qty: 1, price: 7.5 }, { name: "Teh Tarik", qty: 2, price: 2.5 }] }),
-  mk({ id: "ORD-2024-895", vendor: "Café Seri UPM", customer: USER_NAME, mine: true, status: "created", paymentStatus: "failed", date: "Today, 12:41 PM", pickup: "Faculty of Science Café",
-    items: [{ name: "Burger Set", qty: 1, price: 9.0 }] }),
-  mk({ id: "ORD-2024-891", vendor: "Warung Pak Ali", customer: USER_NAME, mine: true, status: "delivered", date: "Today, 11:30 AM", total: 16, items: [{ name: "Nasi Lemak Special", qty: 1, price: 7.5 }, { name: "Teh Tarik", qty: 2, price: 2.5 }] }),
-  mk({ id: "ORD-2024-876", vendor: "Café Seri UPM", customer: USER_NAME, mine: true, status: "delivered", date: "Yesterday, 7:15 PM", total: 23.5, items: [{ name: "Burger Set", qty: 1, price: 0 }, { name: "Orange Juice", qty: 1, price: 0 }] }),
-  mk({ id: "ORD-2024-854", vendor: "Noodle House", customer: USER_NAME, mine: true, status: "cancelled", date: "28 Jun, 1:00 PM", total: 12, items: [{ name: "Wonton Mee", qty: 1, price: 0 }, { name: "Iced Lemon Tea", qty: 1, price: 0 }] }),
-  mk({ id: "ORD-2024-823", vendor: "D'Canteen Bistro", customer: USER_NAME, mine: true, status: "delivered", date: "25 Jun, 6:45 PM", total: 19, items: [{ name: "Chicken Chop", qty: 1, price: 0 }, { name: "Sirap Bandung", qty: 1, price: 0 }] }),
-  // Other customers of the cafe
-  mk({ id: "ORD-2024-894", vendor: CAFE_NAME, customer: "Siti Hajar", status: "received", payment: "FPX", date: "Just now", address: "Kolej Pertama, Block A",
-    items: [{ name: "Ayam Goreng Set", qty: 2, price: 5.5 }] }),
-  mk({ id: "ORD-2024-897", vendor: CAFE_NAME, customer: "Daniel Lim", status: "created", paymentStatus: "awaiting", payment: "FPX", date: "Just now", address: "Fakulti Sains",
-    items: [{ name: "Mee Goreng Mamak", qty: 1, price: 6.0 }] }),
-  mk({ id: "ORD-2024-890", vendor: CAFE_NAME, customer: "Nurul Aisyah", status: "preparing", prep: 75, payment: "FPX", date: "5 min ago", address: "Pusat Kesihatan UPM", distance: "1.2 km", eta: "12 min",
-    items: [{ name: "Mee Goreng Mamak", qty: 2, price: 6.0 }, { name: "Teh O Ais", qty: 1, price: 2.5 }] }),
-  mk({ id: "ORD-2024-887", vendor: CAFE_NAME, customer: "Faiz Hakimi", status: "ready", prep: 100, date: "12 min ago", address: "Kolej Kedua, Block B",
-    items: [{ name: "Ayam Goreng Set", qty: 3, price: 5.5 }, { name: "Roti Canai", qty: 2, price: 2.0 }] }),
-  mk({ id: "ORD-2024-892", vendor: "Café Seri UPM", customer: "Aina Sofea", status: "received", stale: true, date: "6 min ago", pickup: "Faculty of Science Café", address: "Pusat Kesihatan UPM", distance: "1.2 km", eta: "12 min",
-    items: [{ name: "Chicken Chop", qty: 1, price: 9.0 }] }),
-].map((o) => withTotal(o as Order));
-
-const seedNotifs: Notif[] = [
-  { id: 1, orderId: "ORD-2024-893", type: "order", title: "Order being prepared", body: "Warung Pak Ali is preparing your order #ORD-2024-893.", time: "2 min ago", read: false },
-  { id: 2, orderId: "ORD-2024-893", type: "tracking", title: "Runner assigned", body: "Haziq is assigned to order #ORD-2024-893 and is heading to the cafe.", time: "8 min ago", read: false },
-  { id: 3, orderId: "ORD-2024-893", type: "order", title: "Order received", body: "Payment confirmed. Your order #ORD-2024-893 has been received by the cafe.", time: "12 min ago", read: true },
-  { id: 4, orderId: "ORD-2024-891", type: "order", title: "Order delivered", body: "Your order #ORD-2024-891 from Warung Pak Ali has been delivered. Enjoy!", time: "Yesterday", read: true },
-  { id: 5, orderId: "ORD-2024-854", type: "order", title: "Order cancelled", body: "Order #ORD-2024-854 from Noodle House was cancelled.", time: "28 Jun", read: true },
-];
-
-const seedChats: Record<string, ChatMsg[]> = {
-  "ORD-2024-893": [
-    { id: 1, from: "runner", text: "Assalamualaikum! I have been assigned to your order and I'm heading to Warung Pak Ali now.", time: "12:34 PM", state: "sent" },
-    { id: 2, from: "user", text: "Great! I am at Block C, Level 2, Kolej Kelima. Side gate is open.", time: "12:35 PM", state: "sent" },
-    { id: 3, from: "runner", text: "Noted! I'll message you once I have collected the food.", time: "12:36 PM", state: "sent" },
-  ],
-};
-
 interface State {
   menu: MenuItem[]; cart: Record<number, number>;
   checkout: { location: string; notes: string; payment: PayMethod | "" };
@@ -119,32 +66,28 @@ interface State {
   cafePaymentAlerts: string[]; noRunnerDemo: boolean;
   rNotifs: Notif[]; pendingRNotifs: Notif[];
   orders: Order[]; notifs: Notif[]; pendingNotifs: Notif[]; chats: Record<string, ChatMsg[]>;
-  net: Record<Portal, boolean>; gpsOn: boolean; failNextPayment: boolean; seq: number; uid: number;
+  net: Record<Portal, boolean>; gpsOn: boolean; failNextPayment: boolean; uid: number;
 }
 
-const KEY = "putrago-proto-v3";
+const KEY = "putrago-proto-v4";
 const initial = (): State => ({
   menu: seedMenu as MenuItem[], cart: { 1: 1, 3: 1 },
   checkout: { location: "Kolej Kelima, Block C, Room 214", notes: "", payment: "" },
   paymentAttempt: undefined, invalidPaymentInfo: false,
-  cafePaymentAlerts: ["0013"], noRunnerDemo: false,
-  orders: seedOrders, notifs: seedNotifs,
-  rNotifs: [
-    { id: 1, orderId: "ORD-2024-893", type: "tracking", title: "Delivery assignment accepted", body: "You accepted order #ORD-2024-893 from Warung Pak Ali.", time: "10 min ago", read: true },
-    { id: 2, orderId: "ORD-2024-890", type: "order", title: "New delivery request", body: "Order #ORD-2024-890 from Warung Pak Ali needs a runner.", time: "5 min ago", read: false },
-  ], pendingRNotifs: [], pendingNotifs: [], chats: seedChats,
-  net: { student: true, vendor: true, runner: true }, gpsOn: true, failNextPayment: false, seq: 16, uid: 100,
+  cafePaymentAlerts: [], noRunnerDemo: false,
+  orders: [], notifs: [], pendingNotifs: [], rNotifs: [], pendingRNotifs: [], chats: {},
+  net: { student: true, vendor: true, runner: true }, gpsOn: true, failNextPayment: false, uid: 100,
 });
 let state: State = (() => {
   try {
     const raw = sessionStorage.getItem(KEY);
     if (raw) {
-      const saved = JSON.parse(raw) as State;
-      const additions = paymentDemoOrders.filter((demo) => !saved.orders.some((order) => order.id === demo.id || saved.paymentAttempt?.order.id === demo.id));
+      const saved = JSON.parse(raw) as Partial<State>;
       return {
-        ...initial(), ...saved, seq: Math.max(16, saved.seq),
-        orders: [...additions, ...saved.orders],
-        checkout: { ...saved.checkout, payment: saved.paymentAttempt ? saved.checkout.payment : "" },
+        ...initial(), ...saved,
+        // orders always come from Oracle via GET /api/orders
+        orders: [],
+        checkout: { ...initial().checkout, ...(saved.checkout ?? {}), payment: saved.paymentAttempt ? (saved.checkout?.payment ?? "") : "" },
       };
     }
   } catch { /* ignore */ }
@@ -162,12 +105,65 @@ export function useStore<T>(sel: (s: State) => T): T {
 export const getState = () => state;
 export const dismissCafePaymentAlert = (id: string) =>
   set((s) => ({ cafePaymentAlerts: s.cafePaymentAlerts.filter((orderId) => orderId !== id) }));
-export const resetDemo = () => set(() => initial());
+export const resetDemo = () => { set(() => initial()); void loadOrders(); };
+
+// ── Backend mapping ─────────────────────────────────────────
+function fromApi(dto: ApiOrder, prev?: Order): Order {
+  return {
+    id: dto.id,
+    vendor: dto.vendor,
+    customer: dto.customer,
+    mine: dto.customer === USER_NAME,
+    items: dto.items.map((item) => ({ name: item.name, qty: item.qty, price: Number(item.price) })),
+    deliveryFee: Number(dto.deliveryFee),
+    total: Number(dto.total),
+    address: dto.address,
+    notes: dto.notes ?? "",
+    payment: (dto.payment || "TNG") as PayMethod,
+    paymentStatus: dto.paymentStatus,
+    status: dto.status,
+    prep: dto.prep,
+    runner: dto.runner ?? null,
+    pickup: prev?.pickup ?? "DPP Anjung Murni Cafeteria",
+    distance: prev?.distance ?? "0.8 km",
+    eta: prev?.eta ?? "8 min",
+    date: dto.date,
+    pickupPos: prev?.pickupPos ?? 0.1,
+    truePos: prev?.truePos ?? 0.08,
+    progress: prev?.progress ?? 0.08,
+    locUpdatedAt: prev?.locUpdatedAt ?? null,
+    pendingLoc: prev?.pendingLoc ?? 0,
+    stale: false,
+    declined: prev?.declined ?? false,
+    runnerDelayed: dto.runnerDelayed,
+  };
+}
+
+function replaceOrder(dto: ApiOrder) {
+  set((s) => {
+    const prev = s.orders.find((o) => o.id === dto.id);
+    const next = fromApi(dto, prev);
+    return { orders: s.orders.map((o) => (o.id === dto.id ? next : o)) };
+  });
+}
+
+let loadingOrders = false;
+export async function loadOrders(): Promise<void> {
+  if (loadingOrders) return;
+  loadingOrders = true;
+  try {
+    const list = await api.listOrders();
+    set((s) => ({
+      orders: list.map((dto) => fromApi(dto, s.orders.find((o) => o.id === dto.id))),
+    }));
+  } catch {
+    // Backend not running / unreachable: keep whatever is currently displayed.
+  } finally {
+    loadingOrders = false;
+  }
+}
 
 // ── helpers ─────────────────────────────────────────────────
-const patchOrder = (id: string, p: Partial<Order> | ((o: Order) => Partial<Order>)) =>
-  set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, ...(typeof p === "function" ? p(o) : p) } : o)) }));
-
 function notify(orderId: string, type: Notif["type"], title: string, body: string) {
   set((s) => {
     const n: Notif = { id: s.uid, orderId, type, title, body, time: "Just now", read: false };
@@ -243,15 +239,39 @@ export const setQty = (id: number, qty: number) =>
   });
 export const setCheckout = (p: Partial<State["checkout"]>) => set((s) => ({ checkout: { ...s.checkout, ...p } }));
 
-/** Place Order: saves the order as ORDER CREATED (payment pending) and opens the Confirm Payment screen. */
-export function beginPayment() {
+let creatingOrder = false;
+/** Place Order: creates the order in Oracle as ORDER_CREATED (payment pending) and opens Confirm Payment. */
+export async function beginPayment(): Promise<boolean> {
   const s = state;
-  if (!s.checkout.payment || s.paymentAttempt?.step === "confirm" || s.paymentAttempt?.step === "processing") return;
-  const items = Object.entries(s.cart).map(([id, qty]) => { const m = s.menu.find((x) => x.id === +id)!; return { name: m.name, qty, price: m.price }; });
-  const id = String(s.seq).padStart(4, "0");
-  const order = withTotal(mk({ id, vendor: CAFE_NAME, customer: USER_NAME, mine: true, status: "created", paymentStatus: "awaiting", items,
-    address: s.checkout.location, notes: s.checkout.notes, payment: s.checkout.payment, date: `Today, ${now()}` }));
-  set((st) => ({ orders: [order, ...st.orders], cart: {}, seq: Math.max(16, st.seq + 1), paymentAttempt: { order, step: "confirm" } }));
+  if (creatingOrder) return false;
+  if (!s.checkout.payment || s.paymentAttempt?.step === "confirm" || s.paymentAttempt?.step === "processing") return false;
+  const items = Object.entries(s.cart).map(([id, qty]) => {
+    const m = s.menu.find((x) => x.id === +id)!;
+    return { name: m.name, quantity: qty, unitPrice: m.price };
+  });
+  if (!items.length) return false;
+
+  creatingOrder = true;
+  try {
+    const dto = await api.createOrder({
+      customerName: USER_NAME,
+      cafeName: CAFE_NAME,
+      deliveryAddress: s.checkout.location,
+      notes: s.checkout.notes,
+      paymentMethod: s.checkout.payment,
+      deliveryFee: DELIVERY_FEE,
+      items,
+    });
+    const order = fromApi(dto);
+    set((st) => ({
+      orders: [order, ...st.orders.filter((o) => o.id !== order.id)],
+      cart: {},
+      paymentAttempt: { order, step: "confirm" },
+    }));
+    return true;
+  } finally {
+    creatingOrder = false;
+  }
 }
 
 /** Pay Now / Retry for an order that is still ORDER CREATED. Never changes the order status by itself. */
@@ -276,30 +296,44 @@ export function startPayment() {
 
 function queuePaymentResult() {
   if (typeof window === "undefined" || state.paymentAttempt?.step !== "processing") return;
-  window.setTimeout(finishPayment, Math.max(0, (state.paymentAttempt.due ?? 0) - Date.now()) + 10);
+  window.setTimeout(() => { void finishPayment(); }, Math.max(0, (state.paymentAttempt.due ?? 0) - Date.now()) + 10);
 }
 queuePaymentResult();
 
-export function finishPayment() {
+export async function finishPayment(): Promise<void> {
   const attempt = state.paymentAttempt;
   if (attempt?.step !== "processing" || !attempt.outcome || Date.now() < (attempt.due ?? 0)) return;
-  const { id } = attempt.order;
-  if (attempt.outcome !== "success") {
-    // Order stays ORDER CREATED so the user can retry or cancel.
-    patchOrder(id, { paymentStatus: "failed" });
-    set(() => ({ paymentAttempt: { ...attempt, step: attempt.outcome! } }));
-    return;
+  const { id, payment } = attempt.order;
+  const outcome = attempt.outcome;
+  try {
+    const dto = await api.pay(id, payment, outcome);
+    const updated = fromApi(dto, state.orders.find((o) => o.id === id));
+    set((s) => {
+      const next: Partial<State> = {
+        orders: s.orders.map((o) => (o.id === id ? updated : o)),
+        paymentAttempt: {
+          ...attempt,
+          order: updated,
+          step: outcome === "success" ? "success" : outcome,
+          paidAt: outcome === "success" ? new Date().toISOString() : attempt.paidAt,
+        },
+      };
+      if (outcome === "success") {
+        next.checkout = { ...s.checkout, payment: "" };
+        next.cafePaymentAlerts = [id, ...s.cafePaymentAlerts.filter((orderId) => orderId !== id)];
+      }
+      return next;
+    });
+    if (outcome === "success") {
+      notify(id, "order", "Order received", `Payment confirmed. Your order #${id} has been received by the cafe.`);
+    }
+  } catch {
+    // Backend refused or unreachable: surface it as a failed payment; the order stays ORDER_CREATED.
+    set((s) => ({
+      paymentAttempt: { ...attempt, step: outcome === "success" ? "failed" : outcome },
+      orders: s.orders.map((o) => (o.id === id ? { ...o, paymentStatus: "failed" } : o)),
+    }));
   }
-  const patch: Partial<Order> = { paymentStatus: "confirmed", status: "received", date: `Today, ${now()}` };
-  const order: Order = { ...attempt.order, ...patch };
-  patchOrder(id, patch);
-  set((s) => ({
-    checkout: { ...s.checkout, payment: "" },
-    cafePaymentAlerts: [id, ...s.cafePaymentAlerts.filter((orderId) => orderId !== id)],
-    paymentAttempt: { ...attempt, order, step: "success", paidAt: new Date().toISOString() },
-  }));
-  notify(id, "order", "Order received", `Payment confirmed. Your order #${id} has been received by the cafe.`);
-  rNotify(id, "order", "New delivery request", `Order #${id} is waiting for a runner.`);
 }
 
 export function leavePayment(clearMethod = false) {
@@ -310,38 +344,77 @@ export function leavePayment(clearMethod = false) {
   }));
 }
 
-export function cancelOrder(id: string) {
+export async function cancelOrder(id: string): Promise<boolean> {
   const o = state.orders.find((x) => x.id === id);
   if (!o || !canCancel(o)) return false;
-  patchOrder(id, { status: "cancelled" });
-  notify(id, "order", "Order cancelled", `Order #${id} was cancelled. ${o.paymentStatus === "confirmed" ? REFUND_NOTE : "You have not been charged."}`);
-  return true;
+  try {
+    const dto = await api.cancelOrder(id);
+    replaceOrder(dto);
+    notify(id, "order", "Order cancelled", `Order #${id} was cancelled. ${o.paymentStatus === "confirmed" ? REFUND_NOTE : "You have not been charged."}`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ── Cafe staff ──────────────────────────────────────────────
-export function acceptOrder(id: string) {
+export async function acceptOrder(id: string): Promise<boolean> {
   const o = state.orders.find((x) => x.id === id);
-  if (!o || o.paymentStatus !== "confirmed" || o.status !== "received") return;
-  patchOrder(id, { status: "preparing", prep: 0 });
-  notify(id, "order", "Order being prepared", `${o.vendor} is preparing your order #${id}.`);
-}
-export function rejectOrder(id: string) {
-  const o = state.orders.find((x) => x.id === id);
-  if (!o) return;
-  patchOrder(id, { status: "cancelled" });
-  notify(id, "order", "Order cancelled", `The cafe could not accept order #${id}. ${o.paymentStatus === "confirmed" ? "Your payment will be refunded." : "You have not been charged."}`);
-}
-export const advancePrep = (id: string) => patchOrder(id, (o) => (o.status === "preparing" ? { prep: Math.min(100, o.prep + 25) } : {}));
-export function markReady(id: string) {
-  const o = state.orders.find((x) => x.id === id);
-  if (!o || o.status !== "preparing" || o.prep < 100) return;
-  patchOrder(id, { status: "ready" });
-  // A4: no Runner available -> request waits in the queue and the UPM User is told about the delay.
-  if (!o.runner && state.noRunnerDemo && o.mine) {
-    patchOrder(id, { runnerDelayed: true });
-    notify(id, "order", "Runner Assignment Delayed", `No Runner is currently available for Order #${id}. Your order is waiting for a Runner to accept the delivery request. We will notify you when a Runner is assigned.`);
+  if (!o || o.paymentStatus !== "confirmed" || o.status !== "received") return false;
+  try {
+    const dto = await api.acceptOrder(id);
+    replaceOrder(dto);
+    notify(id, "order", "Order being prepared", `${o.vendor} is preparing your order #${id}.`);
+    return true;
+  } catch {
+    return false;
   }
-  if (o.runner) rNotify(id, "order", "Order ready for pickup", `Order #${id} is ready at ${o.vendor}.`);
+}
+
+export async function rejectOrder(id: string): Promise<boolean> {
+  const o = state.orders.find((x) => x.id === id);
+  if (!o) return false;
+  try {
+    const dto = await api.rejectOrder(id);
+    replaceOrder(dto);
+    notify(id, "order", "Order cancelled", `The cafe could not accept order #${id}. ${o.paymentStatus === "confirmed" ? "Your payment will be refunded." : "You have not been charged."}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function advancePrep(id: string): Promise<boolean> {
+  const o = state.orders.find((x) => x.id === id);
+  if (!o || o.status !== "preparing") return false;
+  try {
+    const dto = await api.advancePrep(id);
+    replaceOrder(dto);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function markReady(id: string): Promise<boolean> {
+  const o = state.orders.find((x) => x.id === id);
+  if (!o || o.status !== "preparing" || o.prep < 100) return false;
+  const noRunner = state.noRunnerDemo && !o.runner;
+  try {
+    const dto = await api.markReady(id, noRunner);
+    const updated = fromApi(dto, o);
+    set((s) => ({ orders: s.orders.map((x) => (x.id === id ? updated : x)) }));
+    // A4: no Runner available -> request waits in the queue and the UPM User is told about the delay.
+    if (updated.runnerDelayed && !updated.runner) {
+      notify(id, "order", "Runner Assignment Delayed", `No Runner is currently available for Order #${id}. Your order is waiting for a Runner to accept the delivery request. We will notify you when a Runner is assigned.`);
+    }
+    if (!updated.runner) {
+      rNotify(id, "order", "New delivery request", `Order #${id} from ${updated.vendor} is ready for pickup.`);
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function saveMenuItem(item: Omit<MenuItem, "id" | "img"> & { id?: number }): "ok" | "offline" {
@@ -359,34 +432,57 @@ export function deleteMenuItem(id: number): "ok" | "offline" {
 
 // ── Runner ──────────────────────────────────────────────────
 export const setNoRunnerDemo = (v: boolean) => set(() => ({ noRunnerDemo: v }));
-export const runnerJobs = (s: State) => s.noRunnerDemo ? [] : s.orders.filter((o) => o.paymentStatus === "confirmed" && !o.runner && !o.declined && ["received", "preparing", "ready"].includes(o.status));
+export const runnerJobs = (s: State) => s.noRunnerDemo ? [] : s.orders.filter((o) => o.paymentStatus === "confirmed" && !o.runner && !o.declined && o.status === "ready");
 export const runnerActive = (s: State) => s.orders.filter((o) => o.runner === RUNNER_NAME && isActive(o));
 
-export function acceptJob(id: string): "ok" | "unavailable" {
+export async function acceptJob(id: string): Promise<"ok" | "unavailable"> {
   const o = state.orders.find((x) => x.id === id);
-  if (!o || o.stale || o.runner || !isActive(o)) {
-    set((s) => ({ orders: s.orders.filter((x) => x.id !== id || !x.stale) }));
+  if (!o || o.declined || o.runner || !isActive(o)) {
     rNotify(id, "order", "Delivery request unavailable", `Order #${id} was already accepted by another runner.`);
     return "unavailable";
   }
-  patchOrder(id, { runner: RUNNER_NAME, pickupPos: 0.1, runnerDelayed: false });
-  rNotify(id, "tracking", "Delivery assignment accepted", `You accepted order #${id} from ${o.vendor}.`);
-  if (o.mine && o.runnerDelayed) notify(id, "tracking", "Runner Assigned", `A Runner has accepted Order #${id}. Your delivery will proceed shortly.`);
-  else if (o.mine) notify(id, "tracking", "Runner assigned", `${RUNNER_NAME.split(" ")[0]} is assigned to order #${id} and is heading to the cafe.`);
-  return "ok";
+  try {
+    const dto = await api.acceptDelivery(id, RUNNER_NAME);
+    const updated = fromApi(dto, o);
+    set((s) => ({ orders: s.orders.map((x) => (x.id === id ? updated : x)) }));
+    rNotify(id, "tracking", "Delivery assignment accepted", `You accepted order #${id} from ${o.vendor}.`);
+    if (o.mine && o.runnerDelayed) notify(id, "tracking", "Runner Assigned", `A Runner has accepted Order #${id}. Your delivery will proceed shortly.`);
+    else if (o.mine) notify(id, "tracking", "Runner assigned", `${RUNNER_NAME.split(" ")[0]} is assigned to order #${id} and is heading to the cafe.`);
+    return "ok";
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 409) {
+      rNotify(id, "order", "Delivery request unavailable", `Order #${id} was already accepted by another runner.`);
+    }
+    return "unavailable";
+  }
 }
 export const declineJob = (id: string) => set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, declined: true } : o)) }));
-export function confirmPickup(id: string) {
+
+export async function confirmPickup(id: string): Promise<boolean> {
   const o = state.orders.find((x) => x.id === id);
-  if (!o || o.status !== "ready") return;
-  patchOrder(id, { status: "transit", truePos: 0.05, progress: 0.05, locUpdatedAt: now(), pendingLoc: 0 });
-  notify(id, "tracking", "Order in transit", `Your order #${id} has been collected and is on its way.`);
-  rNotify(id, "tracking", "Order In Transit", `Pickup confirmed for order #${id}.`);
+  if (!o || o.status !== "ready") return false;
+  try {
+    const dto = await api.pickup(id);
+    replaceOrder(dto);
+    notify(id, "tracking", "Order in transit", `Your order #${id} has been collected and is on its way.`);
+    rNotify(id, "tracking", "Order In Transit", `Pickup confirmed for order #${id}.`);
+    return true;
+  } catch {
+    return false;
+  }
 }
-export function markDelivered(id: string) {
-  patchOrder(id, { status: "delivered", date: `Today, ${now()}` });
-  notify(id, "order", "Order delivered", `Your order #${id} has been delivered. Enjoy!`);
-  rNotify(id, "order", "Order Delivered", `Order #${id} was delivered successfully.`);
+
+export async function markDelivered(id: string): Promise<boolean> {
+  try {
+    const dto = await api.deliver(id);
+    replaceOrder(dto);
+    notify(id, "order", "Order delivered", `Your order #${id} has been delivered. Enjoy!`);
+    rNotify(id, "order", "Order Delivered", `Order #${id} was delivered successfully.`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ── Chat (UPM User ↔ assigned Runner only) ──────────────────
@@ -414,3 +510,11 @@ export const markRead = (id: number) => set((s) => ({ notifs: s.notifs.map((n) =
 // Derived-list hooks (select the stable orders array, then filter) to keep getSnapshot cached.
 export const useRunnerJobs = () => { const o = useStore((s) => s.orders); const noRunner = useStore((s) => s.noRunnerDemo); return useMemo(() => runnerJobs({ orders: o, noRunnerDemo: noRunner } as State), [o, noRunner]); };
 export const useRunnerActive = () => { const o = useStore((s) => s.orders); return useMemo(() => runnerActive({ orders: o } as State), [o]); };
+
+// ── Backend sync ─────────────────────────────────────────────
+// Load orders from Oracle on startup and poll for changes made by another role.
+if (typeof window !== "undefined") {
+  void loadOrders();
+  setInterval(() => { void loadOrders(); }, 3000);
+  window.addEventListener("focus", () => { void loadOrders(); });
+}
